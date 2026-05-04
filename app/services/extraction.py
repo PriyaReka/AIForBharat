@@ -28,7 +28,7 @@ def extract_eligibility_rules(tender_text: str) -> EligibilityRules:
         response_model=EligibilityRules,
         messages=[
             {"role": "system", "content": prompt},
-            {"role": "user", "content": tender_text}
+            {"role": "user", "content": tender_text[:30000]} # Cap to prevent context issues
         ]
     )
     
