@@ -1,0 +1,123 @@
+/* Layout helpers used by government portal pages */
+.gov-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--gov-bg-page);
+}
+
+.gov-main {
+  flex: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  width: 100%;
+}
+
+.gov-main-wide {
+  max-width: 1120px;
+}
+
+.gov-grid-two {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .gov-grid-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gov-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: var(--gov-bg-page);
+}
+
+.gov-panel-narrow {
+  max-width: 420px;
+}
+
+.gov-form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.gov-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.gov-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+  color: var(--gov-text-muted);
+}
+
+.gov-site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  background: var(--gov-header-bg);
+  color: #fff;
+  border-bottom: 3px solid var(--gov-header-accent);
+}
+
+.gov-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gov-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--gov-header-accent);
+  display: inline-block;
+}
+
+.gov-brand-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.gov-brand-sub {
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.gov-site-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gov-link {
+  color: #fff;
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.gov-footer {
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--gov-border);
+  background: var(--gov-bg-panel);
+  font-size: 0.8rem;
+  color: var(--gov-text-muted);
+}
