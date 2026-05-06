@@ -16,6 +16,13 @@ function App() {
 
   const tenderInputRef = useRef(null);
   const submissionInputRef = useRef(null);
+  const getApiErrorMessage = (error, fallbackMessage) => {
+    const detail = error?.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      return `${fallbackMessage}\n\nDetails: ${detail}`;
+    }
+    return fallbackMessage;
+  };
 
   const handleUploadTender = async (event) => {
     const file = event.target.files[0];
@@ -28,7 +35,7 @@ function App() {
       alert("Tender rules successfully extracted!");
     } catch (error) {
       console.error(error);
-      alert("Failed to extract tender rules. Ensure backend is running.");
+      alert(getApiErrorMessage(error, "Failed to extract tender rules. Ensure backend is running."));
     } finally {
       setLoadingTender(false);
       if (tenderInputRef.current) tenderInputRef.current.value = '';
@@ -58,7 +65,7 @@ function App() {
       alert(`Evaluation complete for ${bidderName}`);
     } catch (error) {
       console.error(error);
-      alert("Failed to verify submission.");
+      alert(getApiErrorMessage(error, "Failed to verify submission."));
     } finally {
       setLoadingSubmission(false);
       if (submissionInputRef.current) submissionInputRef.current.value = '';
