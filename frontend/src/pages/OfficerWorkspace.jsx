@@ -14,6 +14,7 @@ import {
   uploadBidderDocs,
   evaluateBidder,
   fetchAuditReport,
+  fetchMe,
 } from '../api/workspaceApi';
 
 export default function OfficerWorkspace() {
@@ -39,6 +40,15 @@ export default function OfficerWorkspace() {
       setSelectedTenderId(String(data[0].id));
     }
   };
+
+  useEffect(() => {
+    fetchMe()
+      .then((me) => localStorage.setItem('ts_role', me.role))
+      .catch(() => {
+        localStorage.removeItem('ts_token');
+        window.location.href = '/login';
+      });
+  }, []);
 
   useEffect(() => {
     load().catch(console.error);
