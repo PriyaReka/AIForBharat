@@ -2,6 +2,22 @@ from app.models.schemas import EligibilityRules, BidderSubmission, ExtractedEvid
 
 from app.services.memory import run_procurement_memory_checks, save_evaluation_to_memory
 from sqlalchemy.orm import Session
+import re
+
+def _extract_first_number(text: str) -> float | None:
+    match = re.search(r"([0-9]+(?:\.[0-9]+)?)", text or "")
+    return float(match.group(1)) if match else None
+
+def _as_crore(value_text: str) -> float | None:
+    if not value_text:
+        return None
+    number = _extract_first_number(value_text)
+    if number is None:
+        return None
+    lower = value_text.lower()
+    if "lakh" in lower or "lac" in lower:
+        return number / 100.0
+    return number
 
 def evaluate_submission(rules: EligibilityRules, submission: BidderSubmission, extracted_evidences: list[ExtractedEvidence], db: Session) -> VerificationResponse:
     """
@@ -43,18 +59,71 @@ def evaluate_submission(rules: EligibilityRules, submission: BidderSubmission, e
                 if overall_verdict != VerdictEnum.NOT_ELIGIBLE:
                     overall_verdict = VerdictEnum.MANUAL_REVIEW
             else:
-                # Basic mock logic for specific rule evaluation based on the value text
-                if "turnover" in criterion.description.lower() and "₹6.2" in evidence.value:
-                    verdict = VerdictEnum.ELIGIBLE
-                    reasoning = f"Value '{evidence.value}' meets the minimum requirement."
-                elif "iso" in criterion.description.lower() and "Expiry" in evidence.value:
-                    verdict = VerdictEnum.NOT_ELIGIBLE
-                    reasoning = f"Certificate appears expired: {evidence.value}"
-                    if criterion.is_mandatory:
-                        overall_verdict = VerdictEnum.NOT_ELIGIBLE
+                desc = criterion.description.lower()
+                rule_text = f"{criterion.description} {criterion.evidence_required}".lower()
+                evidence_text = (evidence.value or "").lower()
+
+                if "turnover" in desc:
+                    required_crore = _as_crore(rule_text)
+                    actual_crore = _as_crore(evidence.value)
+                    if required_crore is not None and actual_crore is not None:
+                        if actual_crore >= required_crore:
+                            verdict = VerdictEnum.ELIGIBLE
+                            reasoning = f"Turnover {actual_crore:.2f} Cr meets minimum {required_crore:.2f} Cr."
+                        else:
+                            verdict = VerdictEnum.NOT_ELIGIBLE if criterion.is_mandatory else VerdictEnum.MANUAL_REVIEW
+                            reasoning = f"Turnover {actual_crore:.2f} Cr is below required {required_crore:.2f} Cr."
+                            if criterion.is_mandatory:
+                                overall_verdict = VerdictEnum.NOT_ELIGIBLE
+                            elif overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                                overall_verdict = VerdictEnum.MANUAL_REVIEW
+                    else:
+                        verdict = VerdictEnum.MANUAL_REVIEW
+                        reasoning = "Unable to confidently parse turnover values. Officer review required."
+                        if overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                            overall_verdict = VerdictEnum.MANUAL_REVIEW
+                elif "project" in desc or "similar work" in desc:
+                    required_projects = _extract_first_number(rule_text)
+                    actual_projects = _extract_first_number(evidence.value)
+                    if required_projects is not None and actual_projects is not None:
+                        if actual_projects >= required_projects:
+                            verdict = VerdictEnum.ELIGIBLE
+                            reasoning = f"Completed projects {int(actual_projects)} meets minimum {int(required_projects)}."
+                        else:
+                            verdict = VerdictEnum.NOT_ELIGIBLE if criterion.is_mandatory else VerdictEnum.MANUAL_REVIEW
+                            reasoning = f"Completed projects {int(actual_projects)} below minimum {int(required_projects)}."
+                            if criterion.is_mandatory:
+                                overall_verdict = VerdictEnum.NOT_ELIGIBLE
+                            elif overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                                overall_verdict = VerdictEnum.MANUAL_REVIEW
+                    else:
+                        verdict = VerdictEnum.MANUAL_REVIEW
+                        reasoning = "Project count could not be verified from submission evidence."
+                        if overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                            overall_verdict = VerdictEnum.MANUAL_REVIEW
+                elif "gst" in desc:
+                    gstin_match = re.search(r"\b\d{2}[A-Z]{5}\d{4}[A-Z]\d[Zz][A-Z0-9]\b", evidence.value or "")
+                    if gstin_match:
+                        verdict = VerdictEnum.ELIGIBLE
+                        reasoning = f"Valid GSTIN format found: {gstin_match.group(0).upper()}."
+                    else:
+                        verdict = VerdictEnum.NOT_ELIGIBLE if criterion.is_mandatory else VerdictEnum.MANUAL_REVIEW
+                        reasoning = "GST evidence present but no valid GSTIN detected."
+                        if criterion.is_mandatory:
+                            overall_verdict = VerdictEnum.NOT_ELIGIBLE
+                        elif overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                            overall_verdict = VerdictEnum.MANUAL_REVIEW
+                elif "iso" in desc:
+                    if "expir" in evidence_text or "invalid" in evidence_text:
+                        verdict = VerdictEnum.NOT_ELIGIBLE if criterion.is_mandatory else VerdictEnum.MANUAL_REVIEW
+                        reasoning = f"ISO certificate appears invalid/expired: {evidence.value}"
+                        if criterion.is_mandatory:
+                            overall_verdict = VerdictEnum.NOT_ELIGIBLE
+                        elif overall_verdict != VerdictEnum.NOT_ELIGIBLE:
+                            overall_verdict = VerdictEnum.MANUAL_REVIEW
                     else:
                         verdict = VerdictEnum.ELIGIBLE
-                        reasoning = f"Certificate expired ({evidence.value}), but criterion is optional."
+                        reasoning = f"ISO evidence accepted: {evidence.value}"
                 else:
                     verdict = VerdictEnum.ELIGIBLE
                     reasoning = f"Evidence '{evidence.value}' accepted."

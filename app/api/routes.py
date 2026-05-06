@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 from typing import List
 from sqlalchemy.orm import Session
 import json
+from json import JSONDecodeError
 from app.models.schemas import EligibilityRules, VerificationResponse, BidderSubmission
 from app.models.database import get_db
 from app.services.extraction import extract_eligibility_rules
@@ -21,7 +22,7 @@ async def extract_rules_endpoint(file: UploadFile = File(...)):
         rules = extract_eligibility_rules(parsed_text)
         return rules
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Rule extraction failed: {str(e)}")
 
 @router.post("/tender/upload-submission", response_model=VerificationResponse)
 async def verify_submission_endpoint(
@@ -53,5 +54,9 @@ async def verify_submission_endpoint(
         
         response = evaluate_submission(rules, submission, evidences, db)
         return response
+    except JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid rules_json: must be valid JSON.")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid verification input: {str(e)}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Submission verification failed: {str(e)}")
