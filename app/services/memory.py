@@ -88,14 +88,14 @@ def save_evaluation_to_memory(
                 
     # 2. Save Failures / Flagged Documents
     for evaluation in criterion_evaluations:
-        if evaluation.verdict.value != "Eligible":
+        if evaluation.verdict.value != "Compliant":
             # Save the failure keyword
             db.add(BidderFailure(
                 bidder_name=submission.bidder_name,
                 failed_criterion_keyword=evaluation.criterion.criterion_id
             ))
             
-            # Flag the document if it was deemed Not Eligible or Manual Review with low confidence
+            # Flag the document for non-compliance or escalated review with low confidence
             if evaluation.evidence and evaluation.evidence.citation:
                 doc_name = evaluation.evidence.citation.document_name
                 # Avoid duplicates
